@@ -1,15 +1,13 @@
-[build-system]
-requires = ["setuptools>=61"]
-build-backend = "setuptools.build_meta"
-
 [project]
 name = "iceberg-local-demo"
 version = "0.1.0"
-description = "Local Iceberg CSV loader and query scripts"
-requires-python = ">=3.11"
+description = "Local Iceberg demo: dbt models executed by Trino, stored in Iceberg on RustFS (S3)"
+requires-python = ">=3.11,<3.14"
 dependencies = [
-  "pyspark==3.5.1",
+  "dbt-core>=1.10",
+  "dbt-trino>=1.9",
+  "boto3>=1.35",
 ]
 
-[tool.setuptools]
-py-modules = []
+[tool.uv]
+package = false

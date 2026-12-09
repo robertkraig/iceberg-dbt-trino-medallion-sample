@@ -1,0 +1,5 @@
+event_id,customer_id,product_id,order_id,session_id,event_type,event_ts,event_date,event_year,event_month,event_day,quantity,amount
+5006,2,103,1002,sess-002,PURCHASE,2026-01-05 11:00:00,2026-01-05,2026,1,5,1,300.00
+5007,2,104,1002,sess-002,PURCHASE,2026-01-05 11:00:04,2026-01-05,2026,1,5,5,25.00
+5008,1,102,1003,sess-003,PURCHASE,2026-01-20 16:40:00,2026-01-20,2026,1,20,1,25.00
+5009,1,104,1003,sess-003,PURCHASE,2026-01-20 16:40:03,2026-01-20,2026,1,20,1,5.00

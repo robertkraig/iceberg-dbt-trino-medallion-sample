@@ -1,0 +1,29 @@
+version: 2
+
+# Bronze: append-only, one row per distinct version of a source row.
+# Business columns stay VARCHAR (source shape). Added columns:
+#   _load_date    delivery date the version first arrived in (partition column)
+#   _row_hash     SHA-256 of the business columns; repeats are never inserted
+#   _ingested_at / _batch_id / _source   lineage for the dbt run that inserted it
+# `make rebuild` (--full-refresh) resets this history.
+models:
+  - name: bronze_customers
+    columns:
+      - name: _row_hash
+        data_tests: [not_null, unique]
+  - name: bronze_products
+    columns:
+      - name: _row_hash
+        data_tests: [not_null, unique]
+  - name: bronze_orders
+    columns:
+      - name: _row_hash
+        data_tests: [not_null, unique]
+  - name: bronze_order_items
+    columns:
+      - name: _row_hash
+        data_tests: [not_null, unique]
+  - name: bronze_events
+    columns:
+      - name: _row_hash
+        data_tests: [not_null, unique]

@@ -7,3 +7,12 @@ __pycache__/
 *.py[cod]
 /.pytest_cache/
 /*.egg-info/
+
+# dbt
+/target/
+/dbt_packages/
+/logs/
+/.user.yml
+
+# Local service state (RustFS buckets, etc.)
+/data/
