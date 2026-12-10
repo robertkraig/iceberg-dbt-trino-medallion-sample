@@ -1,0 +1,14 @@
+# Local dev profile. Run dbt with --profiles-dir . (the Makefile does this).
+iceberg_demo:
+  target: dev
+  outputs:
+    dev:
+      type: trino
+      method: none
+      user: "{{ env_var('TRINO_USER', 'dbt') }}"
+      host: "{{ env_var('TRINO_HOST', 'localhost') }}"
+      port: "{{ env_var('TRINO_PORT', '8088') | as_number }}"
+      http_scheme: http
+      database: iceberg
+      schema: silver
+      threads: 4

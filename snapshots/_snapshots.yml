@@ -1,0 +1,13 @@
+version: 2
+
+# SCD type 2 history of orders, change-detected by row hash: a new version is
+# recorded only when silver.orders._row_hash changes for an order_id.
+# Table: iceberg.silver.orders_history (dbt_valid_from / dbt_valid_to per version).
+snapshots:
+  - name: silver_orders_history
+    relation: ref('silver_orders')
+    config:
+      schema: silver
+      unique_key: order_id
+      strategy: check
+      check_cols: ["_row_hash"]

@@ -1,0 +1,60 @@
+version: 2
+
+# Typed, deduped Iceberg tables in iceberg.silver (latest row per key from bronze).
+# The unique tests also prove the dedupe: bronze accumulates every load.
+models:
+  - name: silver_customers
+    columns:
+      - name: customer_id
+        data_tests: [not_null, unique]
+
+  - name: silver_products
+    columns:
+      - name: product_id
+        data_tests: [not_null, unique]
+
+  - name: silver_orders
+    columns:
+      - name: order_id
+        data_tests: [not_null, unique]
+      - name: customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('silver_customers')
+                field: customer_id
+
+  - name: silver_order_items
+    columns:
+      - name: order_item_id
+        data_tests: [not_null, unique]
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('silver_orders')
+                field: order_id
+      - name: product_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('silver_products')
+                field: product_id
+
+  - name: silver_events
+    columns:
+      - name: event_id
+        data_tests: [not_null, unique]
+      - name: customer_id
+        data_tests: [not_null]
+      - name: event_type
+        data_tests: [not_null]
+      - name: event_year
+        data_tests: [not_null]
+      - name: event_month
+        data_tests: [not_null]
+      - name: event_day
+        data_tests: [not_null]

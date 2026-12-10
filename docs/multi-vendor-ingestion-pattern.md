@@ -11,10 +11,10 @@ This repo can scale from a single CSV demo to a multi-tenant ingestion pattern w
 ## Recommended Data Flow
 
 1. Extract from vendor DB (scheduled job).
-2. Write raw snapshots/incrementals to landing storage (`S3`/MinIO), ideally as Parquet.
+2. Write raw snapshots/incrementals to landing storage (S3 / RustFS locally), ideally as Parquet.
 3. Register/merge into Iceberg tenant namespace.
-4. Run normalized SQL from `sql/query/*.sql` against Iceberg.
-5. Serve consumers via Trino (`jdbc:trino://localhost:8088/iceberg/sales` in this repo).
+4. Run normalized SQL as dbt models (`models/gold/*.sql`) through Trino against Iceberg.
+5. Serve consumers via Trino (`jdbc:trino://localhost:8088/iceberg/silver` in this repo).
 
 ## Tenant Model
 
@@ -40,25 +40,26 @@ Create a machine-readable config per vendor (YAML/JSON) with:
 ## 2) DDL Capture + Table Provisioning
 
 - Pull source metadata (columns/types/nullability).
-- Map vendor types to Spark/Iceberg-compatible types.
-- Generate SQL files in `sql/load/` (or vendor-specific folder) for:
-  - `CREATE NAMESPACE IF NOT EXISTS iceberg.<tenant>`
-  - `CREATE TABLE iceberg.<tenant>.<table> (...) USING iceberg PARTITIONED BY (...)`
-- Keep generated DDL and PySpark schemas aligned.
+- Map vendor types to Trino/Iceberg-compatible types.
+- Generate dbt bronze + silver models (or a vendor-specific model folder) per table:
+  - schema via `+schema: <tenant>` (dbt creates the Iceberg namespace)
+  - types as `cast(...)` in the model; partitioning/sort via
+    `config(properties={"partitioning": "ARRAY['month(order_date)']", "sorted_by": "ARRAY['order_id']"})`
+- Generate the matching dbt tests (`not_null`, `unique`) from source nullability/keys.
 
 ## 3) Incremental Ingestion Jobs
 
 - For each table, extract changed rows since last watermark.
 - Write landed files to a deterministic path, e.g.:
   - `landing/<tenant>/<table>/ingest_date=YYYY-MM-DD/part-*.parquet`
-- Load/merge into Iceberg table.
+- Load/merge into Iceberg table (dbt `incremental` models with `incremental_strategy='merge'`).
 - Persist watermark/state per tenant+table.
 
 ## 4) Query Normalization
 
-- Keep canonical analytics SQL in files (as this repo does in `sql/query/`).
+- Keep canonical analytics SQL as dbt models (as this repo does in `models/gold/`).
 - Replace vendor DB references with `iceberg.<tenant>.<table>`.
-- Standardize dialect to Spark SQL/Trino SQL; avoid source-specific functions.
+- Standardize dialect to Trino SQL (portable to Athena); avoid source-specific functions.
 
 ## 5) Validation and Observability
 
@@ -71,7 +72,7 @@ Create a machine-readable config per vendor (YAML/JSON) with:
 
 ## Partitioning / Performance Defaults
 
-- Partition by time filters used most often (`days(order_date)` / `months(order_date)`).
+- Partition by time filters used most often (`day(order_date)` / `month(order_date)`).
 - Bucket high-cardinality join keys if joins are heavy.
 - Write sorted data on common filter/join keys.
 - Periodically compact small files.
@@ -81,13 +82,17 @@ Create a machine-readable config per vendor (YAML/JSON) with:
 ```text
 docs/
   multi-vendor-ingestion-pattern.md
-sql/
-  load/
-  query/
+seed/data/raw/               # mirrors s3://raw/<table>/load_date=.../
+models/
+  raw/_sources.yml
+  bronze/
+  silver/
+  gold/
   vendors/
     <tenant_a>/
-      load/
-      query/
+      bronze/
+      silver/
+      gold/
 state/
   watermarks/
 ```
@@ -102,6 +107,6 @@ state/
 
 ## Repo-Specific Notes
 
-- Current local stack is MinIO + Iceberg REST + Trino via `make up`.
-- Spark scripts already read SQL from files (`sql/load/*.sql`, `sql/query/*.sql`).
-- Current demo namespace is `iceberg.sales`; multi-tenant rollout should use `iceberg.<tenant>`.
+- Current local stack is RustFS (S3) + Iceberg REST + Trino via `make up`.
+- dbt (dbt-trino) owns all SQL: raw (`s3://raw` files via `hive.raw.*`) -> `models/bronze` -> `models/silver` -> `models/gold`.
+- Demo schemas are per layer (`hive.raw`, `iceberg.bronze|silver|gold`); multi-tenant rollout could use `iceberg.<tenant>_<layer>`.

@@ -1,0 +1,51 @@
+name: iceberg_demo
+version: "1.0.0"
+config-version: 2
+profile: iceberg_demo
+
+model-paths: ["models"]
+snapshot-paths: ["snapshots"]
+macro-paths: ["macros"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+clean-targets: ["target", "dbt_packages", "logs"]
+
+flags:
+  # dbt-trino: opt in to the future default (silences the SSL warning; local Trino is plain HTTP anyway).
+  require_certificate_validation: true
+
+# Expose every file in s3://raw as hive.raw.<table> before anything runs.
+on-run-start:
+  - "{{ register_raw_sources() }}"
+
+# Process vendor deliveries up to and including this date.
+# Default: everything in the bucket. Step through with --vars '{load_date: 2026-01-21}'.
+vars:
+  load_date: "9999-12-31"
+
+# Medallion layers, one schema each in the Trino catalog `iceberg`.
+# Node names are prefixed by layer; macros/generate_alias_name.sql strips the
+# prefix for the table name (silver_orders -> iceberg.silver.orders).
+#
+#   raw    (s3://raw)       vendor CSVs as delivered, read in place as hive.raw.* (models/raw/_sources.yml)
+#   bronze (models/bronze)  append-only, hash-deduped versions + ingestion metadata
+#   silver (models/silver)  typed current state; incremental MERGE of changed hashes only
+#                           (+ snapshots/: SCD2 history of orders)
+#   gold   (models/gold)    business-level reports
+models:
+  iceberg_demo:
+    bronze:
+      +schema: bronze
+      +materialized: incremental
+      +incremental_strategy: append
+      +properties:
+        partitioning: "ARRAY['_load_date']"
+    silver:
+      +schema: silver
+      +materialized: incremental
+      +incremental_strategy: merge
+      # Full refresh: CREATE OR REPLACE TABLE (atomic swap, keeps snapshot history).
+      +on_table_exists: replace
+    gold:
+      +schema: gold
+      +materialized: view
